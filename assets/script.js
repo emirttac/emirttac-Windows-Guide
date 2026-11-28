@@ -1,10 +1,6 @@
 (function () {
   var root = document.documentElement;
   var isEnglish = root.lang === "en";
-  // Firebase Realtime Database URL (https://<project>-default-rtdb.firebaseio.com). Leave empty to disable page votes.
-  var FEEDBACK_DB_URL = "";
-  // Polling interval for vote counts. Polling avoids Firebase's 100-connection limit on the free plan.
-  var FEEDBACK_POLL_MS = 30000;
   var themeBtn = document.getElementById("theme-toggle");
   var savedTheme;
   try {
@@ -272,140 +268,6 @@
     });
   }
 
-  function pageKey() {
-    var path = location.pathname.replace(/\/index\.html$/, "/").replace(/^\/+|\/+$/g, "");
-    return (path || "home").replace(/[^A-Za-z0-9_-]/g, "_");
-  }
-
-  function getVoterId() {
-    var id = "";
-    try {
-      id = localStorage.getItem("guide-voter-id") || "";
-      if (!id) {
-        id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2);
-        localStorage.setItem("guide-voter-id", id);
-      }
-    } catch (error) {
-      console.warn("Oy kimliği kaydedilemedi:", error);
-      id = Date.now().toString(36) + Math.random().toString(36).slice(2);
-    }
-    return id.replace(/[^A-Za-z0-9-]/g, "");
-  }
-
-  function setupPageFeedback(container) {
-    var section = document.createElement("section");
-    section.className = "page-feedback";
-    var title = document.createElement("p");
-    title.className = "toc-title";
-    title.textContent = isEnglish ? "Did you like this page?" : "Bu sayfayı beğendiniz mi?";
-    section.appendChild(title);
-
-    var choices = [
-      { value: "like", label: isEnglish ? "Like" : "Beğendim" },
-      { value: "dislike", label: isEnglish ? "Dislike" : "Beğenmedim" }
-    ];
-    var buttons = {};
-    var row = document.createElement("div");
-    row.className = "feedback-buttons";
-    choices.forEach(function (choice) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "feedback-btn";
-      btn.setAttribute("aria-pressed", "false");
-      var label = document.createElement("span");
-      label.textContent = choice.label;
-      var count = document.createElement("strong");
-      count.textContent = "0";
-      btn.appendChild(label);
-      btn.appendChild(count);
-      row.appendChild(btn);
-      buttons[choice.value] = { button: btn, count: count };
-    });
-    section.appendChild(row);
-
-    var status = document.createElement("p");
-    status.className = "feedback-status";
-    status.setAttribute("role", "status");
-    section.appendChild(status);
-    container.appendChild(section);
-
-    var databaseUrl = FEEDBACK_DB_URL.replace(/\/+$/, "");
-    if (!databaseUrl) {
-      status.textContent = isEnglish ? "Feedback is not configured yet." : "Beğeni sistemi henüz yapılandırılmadı.";
-      Object.keys(buttons).forEach(function (value) { buttons[value].button.disabled = true; });
-      return;
-    }
-
-    var votes = {};
-    var voterId = getVoterId();
-    var pageUrl = databaseUrl + "/guide-votes/" + pageKey();
-
-    function render() {
-      var totals = { like: 0, dislike: 0 };
-      Object.keys(votes).forEach(function (id) {
-        if (Object.prototype.hasOwnProperty.call(totals, votes[id])) totals[votes[id]]++;
-      });
-      Object.keys(buttons).forEach(function (value) {
-        buttons[value].count.textContent = totals[value];
-        buttons[value].button.setAttribute("aria-pressed", String(votes[voterId] === value));
-      });
-      status.textContent = isEnglish
-        ? totals.like + " people liked this page · " + totals.dislike + " disliked it"
-        : totals.like + " kişi beğendi · " + totals.dislike + " kişi beğenmedi";
-    }
-
-    function setVote(id, value) {
-      if (value === null || value === undefined) delete votes[id];
-      else votes[id] = value;
-    }
-
-    function setVote(id, value) {
-      if (value === null || value === undefined) delete votes[id];
-      else votes[id] = value;
-    }
-
-    function load() {
-      return fetch(pageUrl + ".json", { cache: "no-store" }).then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return response.json();
-      }).then(function (data) {
-        votes = data || {};
-        render();
-      }).catch(function (error) {
-        console.warn("Beğeniler yüklenemedi:", error);
-      });
-    }
-
-    function save(value) {
-      var next = votes[voterId] === value ? null : value;
-      setVote(voterId, next);
-      render();
-      fetch(pageUrl + "/" + voterId + ".json", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next)
-      }).then(function (response) {
-        if (!response.ok) throw new Error("HTTP " + response.status);
-        return load();
-      }).catch(function (error) {
-        console.error("Beğeni kaydedilemedi:", error);
-        status.textContent = isEnglish ? "Your vote could not be saved. Try again." : "Oyunuz kaydedilemedi. Tekrar deneyin.";
-      });
-    }
-
-    Object.keys(buttons).forEach(function (value) {
-      buttons[value].button.addEventListener("click", function () { save(value); });
-    });
-
-    load();
-    setInterval(function () {
-      if (!document.hidden) load();
-    }, FEEDBACK_POLL_MS);
-    document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) load();
-    });
-  }
-
   var content = document.querySelector(".content");
   var headings = document.querySelectorAll(".content-inner h2, .content-inner h3");
   if (content && headings.length) {
@@ -432,7 +294,6 @@
       list.appendChild(item);
     });
     toc.appendChild(list);
-    setupPageFeedback(toc);
     content.appendChild(toc);
 
     function updateCurrentHeading() {
