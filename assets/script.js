@@ -281,7 +281,10 @@
     var list = document.createElement("ul");
     list.className = "toc-list";
     headings.forEach(function (heading, index) {
-      if (!heading.id) heading.id = "bolum-" + (heading.textContent.match(/^\d+(?:\.\d+)?/) || [index + 1])[0].replace(".", "-");
+      if (!heading.id) {
+        var number = heading.textContent.match(/^\d+(?:\.\d+)?/);
+        heading.id = number ? "bolum-" + number[0].replace(".", "-") : "bolum-h" + (index + 1);
+      }
       var item = document.createElement("li");
       if (heading.tagName === "H3") item.className = "toc-sub";
       var link = document.createElement("a");
