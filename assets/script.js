@@ -3,6 +3,8 @@
   var isEnglish = root.lang === "en";
   // Firebase Realtime Database URL (https://<project>-default-rtdb.firebaseio.com). Leave empty to disable page votes.
   var FEEDBACK_DB_URL = "";
+  // Polling interval for vote counts. Polling avoids Firebase's 100-connection limit on the free plan.
+  var FEEDBACK_POLL_MS = 30000;
   var themeBtn = document.getElementById("theme-toggle");
   var savedTheme;
   try {
@@ -357,15 +359,21 @@
       else votes[id] = value;
     }
 
-    function applyChange(eventType, message) {
-      if (message.path !== "/") {
-        setVote(message.path.slice(1), message.data);
-      } else if (eventType === "put") {
-        votes = message.data || {};
-      } else {
-        Object.keys(message.data || {}).forEach(function (id) { setVote(id, message.data[id]); });
-      }
-      render();
+    function setVote(id, value) {
+      if (value === null || value === undefined) delete votes[id];
+      else votes[id] = value;
+    }
+
+    function load() {
+      return fetch(pageUrl + ".json", { cache: "no-store" }).then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      }).then(function (data) {
+        votes = data || {};
+        render();
+      }).catch(function (error) {
+        console.warn("Beğeniler yüklenemedi:", error);
+      });
     }
 
     function save(value) {
@@ -378,6 +386,7 @@
         body: JSON.stringify(next)
       }).then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
+        return load();
       }).catch(function (error) {
         console.error("Beğeni kaydedilemedi:", error);
         status.textContent = isEnglish ? "Your vote could not be saved. Try again." : "Oyunuz kaydedilemedi. Tekrar deneyin.";
@@ -388,13 +397,13 @@
       buttons[value].button.addEventListener("click", function () { save(value); });
     });
 
-    var stream = new EventSource(pageUrl + ".json");
-    ["put", "patch"].forEach(function (eventType) {
-      stream.addEventListener(eventType, function (event) {
-        applyChange(eventType, JSON.parse(event.data));
-      });
+    load();
+    setInterval(function () {
+      if (!document.hidden) load();
+    }, FEEDBACK_POLL_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) load();
     });
-    render();
   }
 
   var content = document.querySelector(".content");
