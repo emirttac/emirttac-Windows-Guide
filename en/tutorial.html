@@ -223,6 +223,9 @@ copy "C:\Mod\install.wim" "C:\Mod\Media\sources\"</code></pre>
           <li>In an administrator Command Prompt, build the ISO. If <code>oscdimg.exe</code> is not on the PATH, put the full path you noted in Step 1 in quotes:</li>
         </ul>
         <pre><code>oscdimg -m -o -u2 -udfver102 -bootdata:2#p0,e,b"C:\Mod\Media\boot\etfsboot.com"#pEF,e,b"C:\Mod\Media\efi\microsoft\boot\efisys.bin" "C:\Mod\Media" "C:\Mod\Custom.iso"</code></pre>
+        <p><strong>If you get the error "'oscdimg' is not recognized...":</strong> Even if the ADK is installed, <code>oscdimg</code> may not be added to the PATH. In the same Command Prompt window, run the following command, which applies only to that session, and then try the ISO command again:</p>
+        <pre><code>set "PATH=%PATH%;C:\Program Files (x86)\Windows Kits\10\Assessment and Deployment Kit\Deployment Tools\amd64\Oscdimg"</code></pre>
+        <p>This change is lost when you close the Command Prompt, so no permanent fix is needed. <code>where oscdimg</code> confirms that the path was found. If you installed the ADK somewhere else, replace the path above with the folder you noted in Step 1.</p>
         <ul>
           <li>The last two paths are the <strong>source folder</strong> (<code>C:\Mod\Media</code>) and the <strong>output file</strong> (<code>C:\Mod\Custom.iso</code>). Do not place the output inside the source folder.</li>
           <li>When it finishes, record the SHA-256 hash of the ISO. You can later use it to confirm the file has not changed. Run this in PowerShell (<a href="iso-and-automation.html#bolum-7-4">7.4</a>):</li>
